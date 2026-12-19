@@ -28,18 +28,23 @@ export function chargerAuDefilement(racine: HTMLElement) {
 }
 
 export function afficherGalerie(el: HTMLElement) {
+  // Une catégorie sans photo n'a pas d'onglet ; avec une seule catégorie, pas d'onglets du tout.
+  const cats = CATEGORIES.filter((c) => photosDe(c).length);
+  if (!cats.length) cats.push('nous');
+  if (!cats.includes(onglet)) onglet = cats[0];
+  const onglets = cats.length > 1;
   el.innerHTML = `
     <header class="entete">
       <h1 class="manuscrit">Nos souvenirs</h1>
-      <div class="onglets" role="tablist" aria-label="Catégories">
-        ${CATEGORIES.map((c) => `<button role="tab" id="onglet-${c}" data-cat="${c}" aria-controls="mosaique">${NOMS[c]} <span class="compte">${photosDe(c).length}</span></button>`).join('')}
-      </div>
+      ${onglets ? `<div class="onglets" role="tablist" aria-label="Catégories">
+        ${cats.map((c) => `<button role="tab" id="onglet-${c}" data-cat="${c}" aria-controls="mosaique">${NOMS[c]} <span class="compte">${photosDe(c).length}</span></button>`).join('')}
+      </div>` : ''}
     </header>
     <div class="outils-galerie">
       <button class="bouton secondaire" id="choisir" aria-pressed="false">Choisir pour le studio</button>
     </div>
-    <p class="aide-selection">Touche jusqu'à ${MAX} photos (les deux onglets se mélangent), puis « Créer une bande ».</p>
-    <div id="mosaique" class="mosaique" role="tabpanel"></div>
+    <p class="aide-selection">Touche jusqu'à ${MAX} photos${onglets ? ' (les deux onglets se mélangent)' : ''}, puis « Créer une bande ».</p>
+    <div id="mosaique" class="mosaique" ${onglets ? 'role="tabpanel"' : ''}></div>
     <div class="barre-selection">
       <span role="status" aria-live="polite"></span>
       <button class="bouton principal" id="vers-studio">Créer une bande</button>
@@ -69,7 +74,7 @@ export function afficherGalerie(el: HTMLElement) {
       t.setAttribute('aria-selected', String(actif));
       t.tabIndex = actif ? 0 : -1;
     });
-    mosaique.setAttribute('aria-labelledby', `onglet-${cat}`);
+    if (onglets) mosaique.setAttribute('aria-labelledby', `onglet-${cat}`);
     const liste = photosDe(cat);
     mosaique.innerHTML = liste.length
       ? liste.map((p) => `<button class="tuile" data-id="${p.id}" style="aspect-ratio:${p.w}/${p.h}"><img data-id="${p.id}" alt="${esc(altPhoto(p))}"></button>`).join('')
@@ -78,14 +83,14 @@ export function afficherGalerie(el: HTMLElement) {
     majSelection();
   };
 
-  el.querySelector('[role=tablist]')!.addEventListener('click', (e) => {
+  el.querySelector('[role=tablist]')?.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('[role=tab]');
     if (t) montrer(t.dataset.cat as Categorie);
   });
-  el.querySelector('[role=tablist]')!.addEventListener('keydown', (e) => {
+  el.querySelector('[role=tablist]')?.addEventListener('keydown', (e) => {
     const k = (e as KeyboardEvent).key;
     if (k !== 'ArrowLeft' && k !== 'ArrowRight') return;
-    const autre = CATEGORIES[(CATEGORIES.indexOf(onglet) + 1) % 2];
+    const autre = cats[(cats.indexOf(onglet) + 1) % cats.length];
     montrer(autre);
     $<HTMLElement>(`#onglet-${autre}`, el).focus();
   });

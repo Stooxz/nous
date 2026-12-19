@@ -26,9 +26,9 @@ const app = $('#app');
 function router() {
   if (!estOuvert()) return afficherAccueil(app, router);
   let vue = location.hash.replace(/^#\/?/, '') as Vue; // #noel ou #/noel
-  if (!(vue in VUES) || (vue === 'mot' && !manifeste?.message)) vue = 'galerie';
+  if (!(vue in VUES) || (vue === 'mot' && !manifeste?.message) || (vue === 'noel' && !manifeste?.noel)) vue = 'galerie';
   const liens = (Object.keys(VUES) as Vue[])
-    .filter((v) => v !== 'mot' || manifeste?.message)
+    .filter((v) => (v !== 'mot' || manifeste?.message) && (v !== 'noel' || manifeste?.noel))
     .map((v) => `<a href="#${v}" ${v === vue ? 'aria-current="page"' : ''}>${icone(VUES[v].icone)}<span>${VUES[v].nom}</span></a>`)
     .join('');
   app.innerHTML = `<main id="contenu" class="vue vue-${vue}"></main><nav class="menu" aria-label="Menu">${liens}</nav>`;

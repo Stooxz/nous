@@ -6,7 +6,7 @@ Les photos sont **chiffrées sur ton PC** avant d'être publiées. Le dépôt es
 
 ## Ajouter ou changer les photos
 
-1. Mets les photos dans `photos-src/nous/` et `photos-src/mon-copain/` (JPEG, PNG ou HEIC d'iPhone). Elles s'affichent dans l'ordre alphabétique des noms de fichiers.
+1. Mets les photos dans `photos-src/nous/` et `photos-src/mon-copain/` (JPEG, PNG ou HEIC d'iPhone). Elles s'affichent dans l'ordre alphabétique des noms de fichiers. Une catégorie sans photo n'a pas d'onglet.
 2. Dans le dossier du projet, lance :
 
    ```
@@ -31,7 +31,7 @@ Les photos sont **chiffrées sur ton PC** avant d'être publiées. Le dépôt es
    ```
 3. Relance `npm run encrypt` avec **le même mot de passe**, puis mets en ligne (ci-dessous). À faire **avant le 24 décembre au soir**.
 
-Le morceau est chiffré comme les photos. Le lien direct à lui envoyer : `https://stooxz.github.io/nous/#/noel`. Avant le 25 décembre à minuit (heure de Paris), elle ne voit qu'un compte à rebours ; ensuite, le lecteur et le bouton « Télécharger le morceau ». Si le morceau n'est pas encore en ligne, elle lit « Le morceau arrive très bientôt ».
+Le morceau est chiffré comme les photos. Le lien direct à lui envoyer : `https://stooxz.github.io/nous/#/noel`. Avant le 25 décembre à minuit (heure de Paris), elle ne voit qu'un compte à rebours ; ensuite, le lecteur et le bouton « Télécharger le morceau ». Tant qu'aucun morceau n'est chiffré, l'onglet « Noël » est masqué et le lien ouvre les photos.
 
 S'il pèse plus de 20 Mo, le script te prévient : exporte-le en MP3 à 192 kb/s.
 

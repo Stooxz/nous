@@ -322,6 +322,7 @@ function choisirPhotos(actuelles: string[]): Promise<string[] | null> {
   d.innerHTML = `
     <h2 id="titre-choisir" class="manuscrit">Choisis 1 à ${MAX} photos</h2>
     ${(['nous', 'mon-copain'] as Categorie[])
+      .filter((c) => photosDe(c).length)
       .map((c) => `<h3>${NOMS[c]}</h3><div class="mini-grille">${photosDe(c).map((p) => `<button class="tuile" data-id="${p.id}" aria-pressed="${choisies.includes(p.id)}"><img data-id="${p.id}" alt="${esc(altPhoto(p))}"></button>`).join('')}</div>`)
       .join('')}
     <div class="pied"><span role="status" aria-live="polite"></span>
