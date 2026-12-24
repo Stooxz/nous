@@ -241,37 +241,50 @@ textarea { width: 100%; border: 1.5px solid var(--ligne); border-radius: 12px; p
 }
 
 /* ---------- Le 25 décembre ---------- */
-.scene-noel {
-  position: relative; overflow: hidden; min-height: calc(100svh - var(--menu) - 32px); border-radius: 24px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px 18px; text-align: center;
-  background: radial-gradient(circle at 30% 15%, #93344b, #5a1426 55%, #3a0b18); color: #fdf1ec;
+.nuit { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vue-noel { max-width: none; padding: 0; background: #060b22; }
+.vue-noel + .menu { background: #1f0e07; border-top-color: #4b2816; }
+.vue-noel + .menu a { color: #d9c3b2; }
+.vue-noel + .menu a[aria-current='page'] { color: #ffc869; box-shadow: inset 0 3px #ffc869; }
+.noel {
+  position: relative; overflow: hidden; height: calc(100svh - var(--menu)); min-height: 300px;
+  display: flex; flex-direction: column; color: #f4f1ff;
 }
-.scene-noel h1 { color: #fdf1ec; font-size: clamp(2.4rem, 11vw, 3.4rem); position: relative; }
-.attente { margin: 0; max-width: 30ch; font-size: 1.15rem; position: relative; white-space: pre-line; }
-.rebours { display: flex; gap: 8px; position: relative; }
-.rebours div { min-width: 70px; padding: 10px 4px; border-radius: 14px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16); }
+.noel :focus-visible { outline-color: #ffc869; }
+.carte {
+  position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 16px 24px; text-align: center; transition: opacity .8s, visibility .8s;
+  background: radial-gradient(closest-side, rgba(6, 11, 34, .58), rgba(6, 11, 34, 0)); text-shadow: 0 1px 12px #060b22;
+}
+.en-cours .carte { opacity: 0; visibility: hidden; }
+.carte h1 { color: #fff6e2; font-size: clamp(2.8rem, 13vw, 4.4rem); }
+.attente { margin: 0; max-width: 28ch; font-size: 1.2rem; white-space: pre-line; text-wrap: balance; }
+.rebours { display: flex; gap: 8px; margin-top: 8px; }
+.rebours div { min-width: 70px; padding: 10px 4px; border-radius: 14px; background: rgba(12, 22, 58, .72); border: 1px solid rgba(190, 216, 255, .3); }
 .rebours span { display: block; font: 600 2rem/1.1 'Playfair Display', serif; font-style: italic; font-variant-numeric: tabular-nums; }
 .rebours small { font-size: .8rem; opacity: .9; }
-.clavier { width: min(100%, 340px); position: relative; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .3)); }
-.touche { fill: var(--papier); }
-.touche.noire { fill: var(--encre); }
-.joue .touche { animation: allume 1.8s calc((var(--i) * 37 % 11) * -.17s) infinite; }
-.ouvre .clavier .touche { animation: vague .5s calc(var(--i) * 50ms) both; }
-.ouvre.joue .touche { animation: allume 1.8s calc((var(--i) * 37 % 11) * -.17s) infinite; }
-@keyframes allume { 0%, 70%, 100% { fill: var(--papier); } 80% { fill: var(--rose); } }
-.noire { --papier: var(--encre); --rose: var(--rose-vif); }
-@keyframes vague { 40% { fill: var(--rose); } }
-.lecteur { position: relative; width: min(100%, 360px); display: grid; gap: 8px; justify-items: center; animation: apparait 1s .7s both; }
-.lire {
-  width: 84px; height: 84px; border-radius: 50%; border: 0; display: grid; place-items: center;
-  background: var(--rose); color: var(--nuit); box-shadow: 0 8px 22px rgba(0, 0, 0, .3);
-}
-.lire svg { width: 40px; height: 40px; fill: currentColor; }
+.ecouter { margin-top: 8px; min-height: 56px; padding: 0 30px 0 22px; font-size: 1.15rem; background: #ffc869; border-color: #ffc869; color: #2a1406; box-shadow: 0 0 34px rgba(255, 200, 105, .45); }
+.ecouter svg { width: 28px; fill: currentColor; }
+.telecharger { min-height: 44px; padding: 0 12px; border: 0; background: none; text-decoration: underline; text-underline-offset: 4px; }
+.telecharger:disabled { opacity: .5; }
+.statut-noel { min-height: 1.5em; margin: 0; }
+.touches { height: clamp(88px, 21svh, 190px); flex: none; }
+.pupitre { position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px max(16px, 50vw - 420px); font-variant-numeric: tabular-nums; color: #f0dcc8; }
+.lire { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; display: grid; place-items: center; background: #ffc869; color: #2a1406; }
+.lire svg { width: 26px; height: 26px; fill: currentColor; }
 .lire:disabled { opacity: .5; }
-.progres { width: 100%; min-height: 44px; accent-color: var(--rose); }
-.temps { width: 100%; display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; margin-top: -8px; }
-.statut-noel { min-height: 1.5em; margin: 0; font-weight: 700; }
-.telecharger { margin-top: 4px; }
-@media (prefers-reduced-motion: reduce) {
-  .joue .touche, .ouvre .clavier .touche, .ouvre.joue .touche, .lecteur { animation: none; }
+.progres { flex: 1; min-width: 0; min-height: 44px; accent-color: #ffc869; }
+.accueil.de-nuit { background: #060b22; }
+.de-nuit .porte { background: rgba(9, 16, 44, .66); border-color: rgba(190, 216, 255, .28); }
+.de-nuit .sous-titre { text-wrap: balance; }
+.de-nuit :focus-visible { outline-color: #ffc869; }
+.de-nuit .bouton { background: #ffc869; border-color: #ffc869; color: #2a1406; }
+.de-nuit .grand-coeur { fill: #060b22; }
+@media (max-height: 520px) {
+  .carte { gap: 4px; padding: 6px 16px; }
+  .carte h1 { font-size: 2rem; }
+  .attente { max-width: none; font-size: 1rem; }
+  .ecouter { min-height: 46px; margin-top: 2px; }
+  .telecharger, .statut-noel:empty { display: none; }
+  .pupitre { padding-block: 2px; }
 }

@@ -1,5 +1,6 @@
 import config from './config.json';
 import { ouvrir } from './data';
+import { nuit } from './nuit';
 import { esc, $ } from './outils';
 
 const COEUR = '<svg viewBox="0 0 100 100"><path d="M50 88C26 70 6 54 6 33 6 18 17 8 30 8c9 0 16 5 20 13 4-8 11-13 20-13 13 0 24 10 24 25 0 21-20 37-44 55z"/></svg>';
@@ -11,26 +12,31 @@ const coeursFlottants = () =>
     return `<span class="coeur" style="${style}">${COEUR}</span>`;
   }).join('');
 
+export type Porte = { titre: string; sousTitre: string; indice: string; ouvrir: (mdp: string) => Promise<boolean>; nuit?: boolean };
+const PHOTOS: Porte = { titre: config.phraseAccueil, sousTitre: config.sousTitre, indice: config.indice, ouvrir };
+
 let essais = 0;
 
-export function afficherAccueil(app: HTMLElement, entrer: () => void) {
+export function afficherAccueil(app: HTMLElement, entrer: () => void, porte = PHOTOS) {
   app.innerHTML = `
-    <main class="accueil">
-      <div class="coeurs" aria-hidden="true">${coeursFlottants()}</div>
+    <main class="accueil${porte.nuit ? ' de-nuit' : ''}">
+      ${porte.nuit ? '<canvas class="nuit" aria-hidden="true"></canvas>' : `<div class="coeurs" aria-hidden="true">${coeursFlottants()}</div>`}
       <form class="porte" novalidate>
-        <h1 class="manuscrit">${esc(config.phraseAccueil)}</h1>
-        <p class="sous-titre">${esc(config.sousTitre)}</p>
+        <h1 class="manuscrit">${esc(porte.titre)}</h1>
+        <p class="sous-titre">${esc(porte.sousTitre)}</p>
         <label for="mdp">Mot de passe</label>
         <div class="champ">
           <input id="mdp" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
           <button type="button" class="voir" aria-pressed="false" aria-label="Afficher le mot de passe">${OEIL}</button>
         </div>
-        ${config.indice ? `<p class="indice">Indice : ${esc(config.indice)}</p>` : ''}
+        ${porte.indice ? `<p class="indice">Indice : ${esc(porte.indice)}</p>` : ''}
         <button class="bouton clair" type="submit">Entrer</button>
         <p class="message" role="status" aria-live="polite"></p>
       </form>
       <div class="grand-coeur" aria-hidden="true">${COEUR}</div>
     </main>`;
+
+  if (porte.nuit) nuit($<HTMLCanvasElement>('.nuit', app));
 
   const form = $<HTMLFormElement>('.porte', app);
   const champ = $<HTMLInputElement>('#mdp', app);
@@ -53,7 +59,7 @@ export function afficherAccueil(app: HTMLElement, entrer: () => void) {
     message.textContent = '';
     let ok = false;
     try {
-      ok = await ouvrir(champ.value);
+      ok = await porte.ouvrir(champ.value);
     } catch {
       message.textContent = "Le site n'arrive pas à se charger. Vérifie ta connexion et réessaie.";
     }

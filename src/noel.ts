@@ -1,5 +1,7 @@
+import type { Porte } from './accueil';
 import config from './config.json';
-import { manifeste, morceau } from './data';
+import { morceau, noel, ouvrirNoel } from './data';
+import { nuit } from './nuit';
 import { $, esc, enregistrerFichier } from './outils';
 
 // Minuit le 25 décembre 2026, heure de Paris (UTC+1 en hiver). L'horloge de l'appareil fait foi.
@@ -13,43 +15,36 @@ if (import.meta.env.DEV) {
 }
 const maintenant = () => Date.now() + decalage;
 
-const NOTE = '<svg viewBox="0 0 24 24"><path d="M9 3v11.4A3.6 3.6 0 1 0 11 17.6V8h6V3z"/></svg>';
+export const PORTE_NOEL: Porte = { titre: config.noelTitre, sousTitre: config.noelSousTitre, indice: config.noelIndice, ouvrir: ouvrirNoel, nuit: true };
+/** Avant le 25 : compte à rebours pour tout le monde. Ensuite : le mot de passe, puis le piano. */
+export const noelVerrouille = () => maintenant() >= OUVERTURE && !noel;
+
 const LIRE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
 
-const notesFlottantes = () =>
-  Array.from({ length: 10 }, (_, i) => {
-    const style = `--x:${(i * 41) % 100}%;--taille:${14 + ((i * 7) % 14)}px;--duree:${12 + ((i * 5) % 10)}s;--delai:-${(i * 2.7) % 18}s`;
-    return `<span class="coeur" style="${style}">${NOTE}</span>`;
-  }).join('');
-
-function clavier() {
-  const blanches = Array.from({ length: 14 }, (_, i) => `<rect class="touche" style="--i:${i}" x="${i * 20}" width="19" height="90" rx="3"/>`);
-  const noires = [0, 1, 3, 4, 5, 7, 8, 10, 11, 12].map((i) => `<rect class="touche noire" style="--i:${i}" x="${i * 20 + 13}" width="12" height="56" rx="2"/>`);
-  return `<svg class="clavier" viewBox="-2 -2 283 94" aria-hidden="true">${blanches.join('')}${noires.join('')}</svg>`;
-}
-
 const deux = (n: number) => String(n).padStart(2, '0');
-const minutes = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${deux(Math.floor(s % 60))}` : '0:00');
+const minutes = (s: number) => `${Math.floor(s / 60)}:${deux(Math.floor(s % 60))}`;
 
 export function afficherNoel(el: HTMLElement) {
-  if (maintenant() >= OUVERTURE) return afficherOuvert(el);
+  if (maintenant() >= OUVERTURE) return afficherPiano(el);
   el.innerHTML = `
-    <section class="scene-noel">
-      <div class="coeurs" aria-hidden="true">${notesFlottantes()}</div>
-      <h1 class="manuscrit">Le 25 décembre</h1>
-      <p class="attente">${esc(config.noelAttente)}</p>
-      <div class="rebours" role="timer" aria-label="Temps restant avant le 25 décembre">
-        ${['jours', 'heures', 'minutes', 'secondes'].map((u) => `<div><span data-u="${u}">00</span><small>${u}</small></div>`).join('')}
+    <section class="noel">
+      <canvas class="nuit" aria-hidden="true"></canvas>
+      <div class="carte">
+        <h1 class="manuscrit">Le 25 décembre</h1>
+        <p class="attente">${esc(config.noelAttente)}</p>
+        <div class="rebours" role="timer" aria-label="Temps restant avant le 25 décembre">
+          ${['jours', 'heures', 'minutes', 'secondes'].map((u) => `<div><span data-u="${u}">00</span><small>${u}</small></div>`).join('')}
+        </div>
       </div>
-      ${clavier()}
     </section>`;
+  nuit($<HTMLCanvasElement>('.nuit', el));
   const cases = [...el.querySelectorAll<HTMLElement>('[data-u]')];
   const tic = () => {
     const reste = OUVERTURE - maintenant();
     if (!el.isConnected || reste <= 0) {
       clearInterval(minuteur);
-      if (el.isConnected) afficherOuvert(el);
+      if (el.isConnected) dispatchEvent(new Event('hashchange')); // minuit : la page affiche la porte
       return;
     }
     const s = Math.floor(reste / 1000);
@@ -59,71 +54,94 @@ export function afficherNoel(el: HTMLElement) {
   tic();
 }
 
-function afficherOuvert(el: HTMLElement) {
-  const noel = manifeste?.noel;
-  if (!noel) {
-    el.innerHTML = `
-      <section class="scene-noel ouvre">
-        <h1 class="manuscrit">Joyeux Noël</h1>
-        <p class="attente">${esc(config.noelBientot)}</p>
-        ${clavier()}
-      </section>`;
-    return;
-  }
+function afficherPiano(el: HTMLElement) {
+  const cadeau = noel!;
   el.innerHTML = `
-    <section class="scene-noel ouvre">
-      <div class="coeurs" aria-hidden="true">${notesFlottantes()}</div>
-      <h1 class="manuscrit">${esc(noel.titre || 'Joyeux Noël')}</h1>
-      ${noel.dedicace ? `<p class="attente">${esc(noel.dedicace)}</p>` : ''}
-      ${clavier()}
-      <div class="lecteur">
-        <button class="lire" type="button" aria-label="Lecture" disabled>${LIRE}</button>
-        <input class="progres" type="range" min="0" max="0" step="0.1" value="0" aria-label="Position dans le morceau" disabled>
-        <div class="temps"><span>0:00</span><span>0:00</span></div>
+    <section class="noel">
+      <canvas class="nuit" aria-hidden="true"></canvas>
+      <div class="carte">
+        <h1 class="manuscrit">${esc(cadeau.titre)}</h1>
+        <p class="attente">${esc(cadeau.dedicace)}</p>
+        <button class="bouton ecouter" type="button" disabled>${LIRE}<span>Écouter</span></button>
+        <button class="telecharger" type="button" disabled>Télécharger le morceau</button>
         <p class="statut-noel" role="status">Le morceau se prépare…</p>
-        <button class="bouton clair telecharger" type="button" disabled>Télécharger le morceau</button>
+      </div>
+      <div class="touches"></div>
+      <div class="pupitre">
+        <button class="lire" type="button" aria-label="Lecture" disabled>${LIRE}</button>
+        <span class="temps">0:00</span>
+        <input class="progres" type="range" min="0" max="0" step="0.1" value="0" aria-label="Position dans le morceau" disabled>
+        <span class="temps">0:00</span>
       </div>
       <audio preload="auto"></audio>
     </section>`;
 
-  const scene = $('.scene-noel', el);
+  const scene = $('.noel', el);
   const audio = $<HTMLAudioElement>('audio', el);
+  const ecouter = $<HTMLButtonElement>('.ecouter', el);
   const lire = $<HTMLButtonElement>('.lire', el);
   const progres = $<HTMLInputElement>('.progres', el);
-  const [ecoule, duree] = [...el.querySelectorAll('.temps span')];
+  const [ecoule, duree] = [...el.querySelectorAll('.temps')];
   const statut = $('.statut-noel', el);
   const telecharger = $<HTMLButtonElement>('.telecharger', el);
-  // Un <audio> retiré de la page continue de jouer : on l'arrête quand elle change de page.
-  addEventListener('hashchange', () => audio.pause(), { once: true });
+
+  // audio.currentTime avance par à-coups sur certains téléphones : on lisse pour que les notes glissent.
+  let estime = 0, dernier = performance.now();
+  const temps = () => {
+    const t = performance.now(), ecart = audio.currentTime - estime;
+    if (audio.paused || Math.abs(ecart) > 0.15) estime = audio.currentTime;
+    else estime += (t - dernier) / 1000 + ecart * 0.08;
+    dernier = t;
+    return estime;
+  };
+  nuit($<HTMLCanvasElement>('.nuit', el), { notes: cadeau.notes, temps, touches: $('.touches', el) });
 
   let fichier: Blob;
-  morceau(noel).then(
+  morceau(cadeau).then(
     (b) => {
       fichier = b;
       audio.src = URL.createObjectURL(b);
-      lire.disabled = progres.disabled = telecharger.disabled = false;
+      ecouter.disabled = lire.disabled = progres.disabled = telecharger.disabled = false;
       statut.textContent = '';
     },
     () => (statut.textContent = "Le morceau n'a pas pu se charger. Vérifie ta connexion, puis reviens sur cette page."),
   );
 
-  const majDuree = () => {
+  // Garde l'écran allumé pendant le morceau, là où le navigateur sait le faire.
+  let verrou: WakeLockSentinel | undefined;
+  const veiller = async () => {
+    verrou?.release();
+    verrou = audio.paused ? undefined : await navigator.wakeLock?.request('screen').catch(() => undefined);
+  };
+  // Un <audio> retiré de la page continue de jouer : on l'arrête quand elle change de page.
+  addEventListener('hashchange', () => audio.pause(), { once: true });
+
+  audio.onloadedmetadata = audio.ondurationchange = () => {
     if (!Number.isFinite(audio.duration)) return;
     progres.max = String(audio.duration);
     duree.textContent = minutes(audio.duration);
   };
-  audio.onloadedmetadata = audio.ondurationchange = majDuree;
   audio.ontimeupdate = () => {
     progres.value = String(audio.currentTime);
     ecoule.textContent = minutes(audio.currentTime);
   };
   audio.onplay = audio.onpause = () => {
     const joue = !audio.paused;
-    scene.classList.toggle('joue', joue);
+    if (joue) scene.classList.add('en-cours');
     lire.innerHTML = joue ? PAUSE : LIRE;
     lire.setAttribute('aria-label', joue ? 'Pause' : 'Lecture');
+    veiller();
   };
-  lire.onclick = () => (audio.paused ? audio.play().catch(() => (statut.textContent = 'Touche encore une fois le bouton lecture.')) : audio.pause());
+  audio.onended = () => {
+    scene.classList.remove('en-cours');
+    $('span', ecouter).textContent = 'Réécouter';
+  };
+  const basculer = () => (audio.paused ? audio.play().catch(() => (statut.textContent = 'Touche encore une fois le bouton pour lancer le morceau.')) : audio.pause());
+  ecouter.onclick = () => {
+    basculer();
+    lire.focus({ preventScroll: true }); // la carte disparaît : le clavier garde un bouton sous la main
+  };
+  lire.onclick = basculer;
   progres.oninput = () => (audio.currentTime = Number(progres.value));
-  telecharger.onclick = () => enregistrerFichier(fichier, noel.nom);
+  telecharger.onclick = () => enregistrerFichier(fichier, cadeau.nom);
 }

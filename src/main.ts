@@ -9,7 +9,7 @@ import { afficherAccueil } from './accueil';
 import { afficherGalerie } from './galerie';
 import { afficherStudio } from './studio';
 import { afficherCreations } from './creations';
-import { afficherNoel } from './noel';
+import { afficherNoel, noelVerrouille, PORTE_NOEL } from './noel';
 
 const icone = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const VUES = {
@@ -24,11 +24,11 @@ type Vue = keyof typeof VUES;
 const app = $('#app');
 
 function router() {
-  if (!estOuvert()) return afficherAccueil(app, router);
   let vue = location.hash.replace(/^#\/?/, '') as Vue; // #noel ou #/noel
-  if (!(vue in VUES) || (vue === 'mot' && !manifeste?.message) || (vue === 'noel' && !manifeste?.noel)) vue = 'galerie';
+  if (vue === 'noel' ? noelVerrouille() : !estOuvert()) return afficherAccueil(app, router, vue === 'noel' ? PORTE_NOEL : undefined);
+  if (!(vue in VUES) || (vue === 'mot' && !manifeste?.message)) vue = 'galerie';
   const liens = (Object.keys(VUES) as Vue[])
-    .filter((v) => (v !== 'mot' || manifeste?.message) && (v !== 'noel' || manifeste?.noel))
+    .filter((v) => v !== 'mot' || manifeste?.message)
     .map((v) => `<a href="#${v}" ${v === vue ? 'aria-current="page"' : ''}>${icone(VUES[v].icone)}<span>${VUES[v].nom}</span></a>`)
     .join('');
   app.innerHTML = `<main id="contenu" class="vue vue-${vue}"></main><nav class="menu" aria-label="Menu">${liens}</nav>`;

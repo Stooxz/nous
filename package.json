@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "encrypt": "node scripts/encrypt.mjs"
+    "encrypt": "node scripts/encrypt.mjs",
+    "noel": "node scripts/noel.mjs"
   },
   "author": "Bertrand",
   "type": "module",
