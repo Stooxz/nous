@@ -1,14 +1,28 @@
 // Le décor du 25 décembre : nuit étoilée, neige, sapin, et le piano sur lequel tombent les notes.
+// Le paysage est une scène 3D rendue une fois pour toutes ; le reste bouge et se dessine ici.
 import type { Note } from './data';
+import positions from './decor/positions.json';
+import urlCiel from './decor/ciel.webp';
+import urlGuirlande from './decor/guirlande.webp';
+import urlLune from './decor/lune.webp';
+import urlPaysage from './decor/paysage.webp';
 
 type Piano = { notes: Note[]; temps: () => number; touches: HTMLElement };
 
 const CHUTE = 3.2; // secondes entre l'apparition d'une note et son arrivée sur la touche
 const OR = '255,200,105';
 const GIVRE = '190,216,255';
-const AMPOULES = [OR, '255,96,104', '120,224,160', GIVRE];
+const AMPOULES = ['255,176,84', '255,92,78', '112,236,140', '122,176,255']; // même ordre que dans positions.json
+const PROPORTION = 3.2; // largeur / hauteur du paysage
 const NOIRES = new Set([1, 3, 6, 8, 10]);
 const estNoire = (m: number) => NOIRES.has(m % 12);
+
+let images: Record<'ciel' | 'lune' | 'paysage' | 'guirlande', HTMLImageElement> | undefined;
+function charger() {
+  const image = (src: string) => Object.assign(new Image(), { src });
+  return (images ??= { ciel: image(urlCiel), lune: image(urlLune), paysage: image(urlPaysage), guirlande: image(urlGuirlande) });
+}
+const prete = (i: HTMLImageElement) => i.complete && i.naturalWidth > 0;
 
 /** Hasard reproductible : le décor reste le même d'une visite à l'autre. */
 function hasard(graine: number) {
@@ -80,41 +94,15 @@ function bois(x: CanvasRenderingContext2D, gx: number, gy: number, l: number, h:
   x.restore();
 }
 
-function sapin(x: CanvasRenderingContext2D, cx: number, base: number, h: number, couleur: string, neige: string) {
-  x.fillStyle = '#1a100c';
-  x.fillRect(cx - h * 0.025, base - h * 0.08, h * 0.05, h * 0.1);
-  for (let i = 4; i >= 0; i--) {
-    const bas = base - h * 0.06 - (4 - i) * h * 0.165, haut = bas - h * 0.29, l = h * (0.075 + i * 0.052);
-    x.fillStyle = couleur;
-    x.beginPath();
-    x.moveTo(cx, haut);
-    x.quadraticCurveTo(cx + l * 0.35, bas - h * 0.08, cx + l, bas);
-    x.quadraticCurveTo(cx, bas + h * 0.05, cx - l, bas);
-    x.quadraticCurveTo(cx - l * 0.35, bas - h * 0.08, cx, haut);
-    x.fill();
-    // la neige posée au bord des branches
-    x.strokeStyle = neige;
-    x.lineWidth = Math.max(0.8, h * 0.014);
-    x.lineCap = 'round';
-    x.beginPath();
-    for (const [de, a] of [[-0.97, -0.62], [-0.42, -0.08], [0.18, 0.5], [0.7, 0.96]]) {
-      const sur = (u: number) => bas + h * 0.025 * (1 - u * u) - h * 0.012;
-      x.moveTo(cx + de * l, sur(de));
-      x.quadraticCurveTo(cx + ((de + a) / 2) * l, sur((de + a) / 2) - h * 0.012, cx + a * l, sur(a));
-    }
-    x.stroke();
-  }
-}
-
 export function nuit(canvas: HTMLCanvasElement, piano?: Piano) {
   const x = canvas.getContext('2d')!;
+  const img = charger();
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let L = 0, H = 0, dpr = 1, sol = 0, hTouches = 0, joue = 0, lb = 0, premiere = 72, nBlanches = 14;
   let decor: HTMLCanvasElement, clavier: HTMLCanvasElement, noires: HTMLCanvasElement;
-  let scintillantes: { x: number; y: number; r: number; p: number }[] = [];
-  let flocons: { x: number; y: number; r: number; v: number; p: number }[] = [];
-  let ampoules: { x: number; y: number; c: string }[] = [];
-  let arbre = { x: 0, base: 0, h: 0 };
+  let scintillantes: { x: number; y: number; r: number; p: number; c: string }[] = [];
+  let flocons: { x: number; y: number; r: number; v: number; a: number; p: number }[] = [];
+  let terre = { x: 0, y: 0, l: 0, h: 0 }; // où le paysage est posé
   let etincelles: { x: number; y: number; vx: number; vy: number; vie: number; c: string }[] = [];
 
   // Une ampoule du sapin par note jouée (les octaves comptent pour une).
@@ -131,96 +119,43 @@ export function nuit(canvas: HTMLCanvasElement, piano?: Piano) {
   function dessinerDecor() {
     const { c, x: d } = calque(L, H, dpr);
     const r = hasard(25);
-    const ciel = d.createLinearGradient(0, 0, 0, sol);
-    ciel.addColorStop(0, '#060b22');
-    ciel.addColorStop(0.5, '#12204a');
-    ciel.addColorStop(0.85, '#2b3f78');
-    ciel.addColorStop(1, '#4a5c96');
-    d.fillStyle = ciel;
+    // Le chalet et le sapin sont au centre de l'image : un écran étroit rogne les côtés, jamais eux.
+    const h = Math.max(L / PROPORTION, Math.min(sol * 0.66, L * 0.86));
+    const trop = Math.max(0, h * 0.78 - sol); // écran très bas : on sacrifie un peu de neige pour garder l'étoile
+    terre = { x: L / 2 - (h * PROPORTION) / 2, y: sol - h + Math.min(h * 0.09, trop), l: h * PROPORTION, h };
+
+    d.fillStyle = '#0c1636';
     d.fillRect(0, 0, L, H);
-    // voie lactée
-    d.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 46; i++) {
-      const u = r();
-      d.globalAlpha = 0.05 + r() * 0.05;
-      eclairer(d, r() < 0.5 ? '120,140,230' : '170,130,200', u * L * 1.1, sol * (0.52 - u * 0.42) + (r() - 0.5) * sol * 0.16, 30 + r() * sol * 0.16);
+    const hCiel = terre.y + h * 0.5;
+    if (prete(img.ciel)) {
+      const e = Math.max(L / img.ciel.width, hCiel / img.ciel.height), l = img.ciel.width * e;
+      d.drawImage(img.ciel, (L - l) / 2, hCiel - img.ciel.height * e, l, img.ciel.height * e);
     }
+    // Beaucoup d'étoiles faibles, très peu de brillantes, plus serrées le long de la voie lactée.
     scintillantes = [];
-    const h = Math.min(sol * 0.42, 250); // hauteur du paysage
-    const n = Math.round(Math.min(520, 90 + (L * sol) / 1500));
-    for (let i = 0; i < n; i++) {
-      const s = { x: r() * L, y: r() * sol * 0.86, r: 0.35 + r() ** 5 * 1.5, p: r() * 6.28 };
-      if (s.r > 0.75 && s.y < sol - h * 1.12) scintillantes.push(s);
-      d.globalAlpha = 0.25 + r() * 0.65;
-      d.fillStyle = r() < 0.2 ? '#ffe3b8' : '#e9f0ff';
-      d.beginPath();
-      d.arc(s.x, s.y, s.r, 0, 7);
-      d.fill();
-    }
-    d.globalAlpha = 1;
-    // lune
-    const lx = L * 0.16, ly = Math.max(58, sol * 0.13), lr = Math.min(26, 14 + L * 0.02);
-    d.globalAlpha = 0.5;
-    eclairer(d, '200,215,255', lx, ly, lr * 5);
-    d.globalAlpha = 1;
-    d.globalCompositeOperation = 'source-over';
-    d.fillStyle = '#f5f1e2';
-    d.beginPath();
-    d.arc(lx, ly, lr, 0, 7);
-    d.fill();
-    d.fillStyle = 'rgba(170,170,190,.22)';
-    for (const [a, b, q] of [[-0.3, -0.2, 0.22], [0.25, 0.3, 0.16], [0.1, -0.42, 0.1], [-0.2, 0.42, 0.12]]) {
-      d.beginPath();
-      d.arc(lx + a * lr, ly + b * lr, q * lr, 0, 7);
-      d.fill();
-    }
-    // collines enneigées, forêt, maison
-    const colline = (y: number, a: number, f: number, p: number) => (u: number) => sol - y * h + Math.sin(u * f + p) * a * h;
-    const remplir = (fn: (u: number) => number, haut: string, bas: string) => {
-      const g = d.createLinearGradient(0, sol - h, 0, sol);
-      g.addColorStop(0, haut);
-      g.addColorStop(1, bas);
-      d.fillStyle = g;
-      d.beginPath();
-      d.moveTo(0, H);
-      for (let u = 0; u <= L + 8; u += 8) d.lineTo(u, fn(u));
-      d.lineTo(L, H);
-      d.fill();
-    };
-    remplir(colline(0.62, 0.12, 0.011, 1), '#3a4e88', '#26386c');
-    const loin = colline(0.42, 0.07, 0.013, 3.2);
-    for (let u = -6; u < L + 10; u += 7 + r() * 9) sapin(d, u, loin(u) + 4, h * (0.16 + r() * 0.17), '#14224a', 'rgba(170,190,235,.3)');
-    remplir(loin, '#5a6fae', '#2f437c');
-    const pres = colline(0.2, 0.05, 0.009, 5);
-    for (let u = 4; u < L; u += 16 + r() * 34) if (Math.abs(u - L * 0.8) > h * 0.3 && Math.abs(u - L * 0.24) > h * 0.2) sapin(d, u, pres(u) + 5, h * (0.24 + r() * 0.2), '#0e1a38', 'rgba(190,208,245,.42)');
-    remplir(pres, '#7488c4', '#2c3f77');
-    const t = h * 0.2, mx = L * 0.24, my = pres(L * 0.24) + t * 0.22;
     d.globalCompositeOperation = 'lighter';
-    d.globalAlpha = 0.5;
-    eclairer(d, OR, mx, my - t * 0.3, t * 1.9);
+    for (let i = 0; i < Math.min(2600, 260 + (L * hCiel) / 260); i++) {
+      const u = r(), v = r(), bande = Math.exp(-((((u - 0.5) * 0.8 + v - 0.36) / 0.17) ** 2));
+      if (r() > 0.4 + 0.6 * bande) continue;
+      const eclat = Math.min(1, 0.09 / r() ** 0.55) * (1 - v * 0.55), teinte = r();
+      const e = { x: u * L, y: v * hCiel, r: 1.5 + eclat * 4.5, p: r() * 6.28, c: teinte < 0.18 ? '255,214,170' : teinte < 0.55 ? '255,250,240' : '196,214,255' };
+      if (eclat > 0.42 && e.y < terre.y + h * 0.12) scintillantes.push(e);
+      d.globalAlpha = eclat;
+      if (eclat > 0.3) eclairer(d, e.c, e.x, e.y, e.r);
+      d.fillStyle = `rgb(${e.c})`;
+      d.beginPath();
+      d.arc(e.x, e.y, 0.35 + eclat * 0.5, 0, 7);
+      d.fill();
+    }
+    const lr = Math.min(24, 15 + L * 0.008), lx = L * 0.15 + lr * 0.3, ly = Math.max(lr * 2.1, hCiel * 0.13);
+    d.globalAlpha = 0.4;
+    eclairer(d, '150,180,255', lx, ly, lr * 8);
+    d.globalAlpha = 0.55;
+    eclairer(d, '225,230,255', lx, ly, lr * 3);
     d.globalAlpha = 1;
     d.globalCompositeOperation = 'source-over';
-    d.fillStyle = '#2a1710';
-    d.fillRect(mx - t * 0.6, my - t * 0.62, t * 1.2, t * 0.62);
-    d.fillRect(mx + t * 0.26, my - t * 1.24, t * 0.16, t * 0.4);
-    d.fillStyle = '#dfe8ff';
-    d.beginPath();
-    d.moveTo(mx - t * 0.78, my - t * 0.56);
-    d.lineTo(mx, my - t * 1.18);
-    d.lineTo(mx + t * 0.78, my - t * 0.56);
-    d.quadraticCurveTo(mx, my - t * 0.68, mx - t * 0.78, my - t * 0.56);
-    d.fill();
-    d.fillStyle = '#ffd27d';
-    for (const u of [-0.4, 0.14]) d.fillRect(mx + u * t, my - t * 0.44, t * 0.26, t * 0.24);
-    // le grand sapin, que la musique allume
-    arbre = { x: L * 0.8, base: pres(L * 0.8) + h * 0.12, h: h * 1.02 };
-    sapin(d, arbre.x, arbre.base, arbre.h, '#0f3230', 'rgba(222,234,255,.75)');
-    const q = hasard(7);
-    const total = piano ? attaques.length : 60;
-    ampoules = Array.from({ length: total }, () => {
-      const v = Math.sqrt(0.02 + q() * 0.98);
-      return { x: arbre.x + (q() * 2 - 1) * v * arbre.h * 0.225, y: arbre.base - arbre.h * (0.95 - v * 0.86), c: AMPOULES[Math.floor(q() * 4)] };
-    }).sort((a, b) => b.y - a.y);
+    if (prete(img.lune)) d.drawImage(img.lune, lx - lr, ly - lr, lr * 2, lr * 2);
+    if (prete(img.paysage)) d.drawImage(img.paysage, terre.x, terre.y, terre.l, terre.h);
     decor = c;
   }
 
@@ -300,9 +235,9 @@ export function nuit(canvas: HTMLCanvasElement, piano?: Piano) {
     }
     dessinerDecor();
     const r = hasard(12);
-    flocons = Array.from({ length: Math.round(Math.min(260, 60 + (L * H) / 5200)) }, () => {
-      const pres = r() ** 2;
-      return { x: r() * L, y: r() * H, r: 0.7 + pres * 2.3, v: 16 + pres * 46, p: r() * 6.28 };
+    flocons = Array.from({ length: Math.round(Math.min(420, 90 + (L * H) / 3400)) }, (_, i) => {
+      const flou = i % 22 === 0, z = r() ** 2.2;
+      return { x: r() * L, y: r() * H, p: r() * 6.28, r: flou ? 13 + r() * 16 : 1.6 + z * 4.2, v: flou ? 70 + r() * 45 : 13 + z * 42, a: flou ? 0.1 + r() * 0.1 : 0.55 + z * 0.4 };
     });
   }
 
@@ -381,24 +316,39 @@ export function nuit(canvas: HTMLCanvasElement, piano?: Piano) {
   }
 
   function dessinerSapin(t: number, s: number) {
-    const allumees = piano ? attaques.filter((a) => a <= t).length : ampoules.length;
-    x.globalCompositeOperation = 'lighter';
-    ampoules.slice(0, allumees).forEach((a, i) => {
-      const eclat = piano ? Math.exp(-(t - attaques[i]) * 2.5) : 0;
-      x.globalAlpha = calme ? 0.9 : 0.72 + 0.28 * Math.sin(s * 1.7 + i * 2.4);
-      eclairer(x, a.c, a.x, a.y, arbre.h * (0.03 + 0.07 * eclat));
-    });
-    const sommet = arbre.base - arbre.h * 1.02;
-    const pleine = !piano || t >= fin;
-    if (pleine) {
-      x.globalAlpha = 0.75;
-      eclairer(x, OR, arbre.x, sommet, arbre.h * 0.42);
+    const allumees = piano ? attaques.filter((a) => a <= t).length : positions.ampoules.length;
+    const { x: ox, y: oy, l, h } = terre;
+    // la fumée du chalet
+    if (!calme) {
+      for (let i = 0; i < 9; i++) {
+        const u = (s * 0.075 + i / 9) % 1, k = h / 316;
+        x.globalAlpha = 0.13 * Math.min(1, u * 7) * (1 - u) ** 1.3;
+        eclairer(x, '186,198,232', ox + positions.cheminee[0] * l + (u * 34 + Math.sin(u * 5 + s * 0.3 + i) * 6 * u) * k, oy + positions.cheminee[1] * h - u * 92 * k, (5 + 30 * u) * k);
+      }
     }
-    x.globalCompositeOperation = 'source-over';
+    x.globalCompositeOperation = 'lighter';
+    // la lueur de la guirlande sur les branches et la neige
+    if (allumees && prete(img.guirlande)) {
+      x.globalAlpha = Math.min(1, allumees / positions.ampoules.length);
+      x.drawImage(img.guirlande, ox, oy, l, h);
+    }
+    positions.ampoules.slice(0, allumees).forEach(([u, v, c], i) => {
+      const eclat = piano ? Math.exp(-(t - attaques[i]) * 2.2) : 0;
+      const px = ox + u * l, py = oy + v * h;
+      x.globalAlpha = calme ? 0.8 : 0.66 + 0.24 * Math.sin(s * 1.1 + i * 2.4);
+      eclairer(x, AMPOULES[c], px, py, h * (0.021 + 0.11 * eclat));
+      x.globalAlpha = 1;
+      eclairer(x, '255,240,214', px, py, h * 0.0075);
+    });
+    if (!piano || t >= fin) {
+      const px = ox + positions.etoile[0] * l, py = oy + positions.etoile[1] * h;
+      x.globalAlpha = 0.5;
+      eclairer(x, OR, px, py, h * 0.24);
+      x.globalAlpha = 1;
+      eclairer(x, '255,226,160', px, py, h * 0.06);
+    }
     x.globalAlpha = 1;
-    x.fillStyle = pleine ? '#fff3cf' : '#75683f';
-    etoile(x, arbre.x, sommet, arbre.h * 0.055);
-    x.fill();
+    x.globalCompositeOperation = 'source-over';
   }
 
   let avant = performance.now(), tAvant = 0;
@@ -411,38 +361,43 @@ export function nuit(canvas: HTMLCanvasElement, piano?: Piano) {
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
     x.drawImage(decor, 0, 0, L, H);
     if (!calme) {
-      x.fillStyle = '#fff';
+      x.globalCompositeOperation = 'lighter';
       for (const e of scintillantes) {
-        x.globalAlpha = 0.5 + 0.5 * Math.sin(s * 1.3 + e.p * 4);
-        etoile(x, e.x, e.y, e.r * 2.6, 4, 0.22);
-        x.fill();
+        x.globalAlpha = 0.35 + 0.35 * Math.sin(s * 1.6 + e.p * 4);
+        eclairer(x, e.c, e.x, e.y, e.r * 1.7);
       }
       x.globalAlpha = 1;
+      x.globalCompositeOperation = 'source-over';
     }
     const t = piano ? piano.temps() : 0;
     dessinerSapin(t, s);
     if (piano) dessinerNotes(t);
     if (piano) dessinerTouches(t, dt, t > tAvant);
     tAvant = t;
-    // neige : elle s'arrête sur le piano
-    x.fillStyle = '#fff';
+    // neige : fine au loin, floue tout près ; elle s'arrête sur le piano
+    const vent = Math.sin(s * 0.23) * 9 + Math.sin(s * 0.61) * 4;
+    x.save();
+    x.beginPath();
+    x.rect(0, 0, L, sol - 8);
+    x.clip();
     for (const f of flocons) {
       if (!calme) {
         f.y += f.v * dt;
-        f.x += Math.sin(s * 0.7 + f.p) * dt * 9;
-        if (f.y > sol - 8) { f.y = -4; f.x = Math.random() * L; }
+        f.x += (vent * (0.4 + f.v / 60) + Math.sin(s * 0.8 + f.p) * 9) * dt;
+        if (f.y > sol + f.r) { f.y = -f.r; f.x = Math.random() * L; }
+        if (f.x > L + f.r) f.x = -f.r;
+        if (f.x < -f.r) f.x = L + f.r;
       }
-      if (f.y > sol - 8) continue;
-      x.globalAlpha = 0.35 + f.r * 0.17;
-      x.beginPath();
-      x.arc(f.x, f.y, f.r, 0, 7);
-      x.fill();
+      x.globalAlpha = f.a;
+      eclairer(x, '236,242,255', f.x, f.y, f.r);
     }
+    x.restore();
     x.globalAlpha = 1;
   }
 
   const observateur = new ResizeObserver(mesurer);
   observateur.observe(canvas);
+  for (const i of Object.values(img)) if (!i.complete) i.addEventListener('load', mesurer, { once: true });
   mesurer();
   requestAnimationFrame(image);
 }

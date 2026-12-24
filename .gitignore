@@ -10,6 +10,11 @@ content/
 *.webp
 *.gif
 *.pdf
+# Seules exceptions : les images 3D du décor de Noël (aucune photo)
+!src/decor/ciel.webp
+!src/decor/lune.webp
+!src/decor/paysage.webp
+!src/decor/guirlande.webp
 
 node_modules/
 dist/
