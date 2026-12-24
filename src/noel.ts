@@ -22,6 +22,8 @@ export const noelVerrouille = () => maintenant() >= OUVERTURE && !noel;
 const LIRE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
 
+const TELECHARGER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v8.2l3.1-3.1 1.4 1.4L12 16l-5.5-5.5 1.4-1.4 3.1 3.1zM5 18h14v2H5z"/></svg>';
+
 const deux = (n: number) => String(n).padStart(2, '0');
 const minutes = (s: number) => `${Math.floor(s / 60)}:${deux(Math.floor(s % 60))}`;
 
@@ -62,8 +64,10 @@ function afficherPiano(el: HTMLElement) {
       <div class="carte">
         <h1 class="manuscrit">${esc(cadeau.titre)}</h1>
         <p class="attente">${esc(cadeau.dedicace)}</p>
-        <button class="bouton ecouter" type="button" disabled>${LIRE}<span>Écouter</span></button>
-        <button class="telecharger" type="button" disabled>Télécharger le morceau</button>
+        <div class="actions">
+          <button class="bouton ecouter" type="button" disabled>${LIRE}<span>Écouter</span></button>
+          <button class="telecharger" type="button" disabled>${TELECHARGER}Télécharger le morceau</button>
+        </div>
         <p class="statut-noel" role="status">Le morceau se prépare…</p>
       </div>
       <div class="touches"></div>
@@ -134,6 +138,7 @@ function afficherPiano(el: HTMLElement) {
   };
   audio.onended = () => {
     scene.classList.remove('en-cours');
+    scene.classList.add('finie'); // le lien de téléchargement devient un vrai bouton
     $('span', ecouter).textContent = 'Réécouter';
   };
   const basculer = () => (audio.paused ? audio.play().catch(() => (statut.textContent = 'Touche encore une fois le bouton pour lancer le morceau.')) : audio.pause());
